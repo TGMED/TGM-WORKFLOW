@@ -171,17 +171,17 @@ class LeaveRestrictedPeriodTest extends TestCase
             ->assertSessionHasErrors('start_date');
     }
 
-    public function test_a_blank_marital_status_is_no_exemption_and_is_told_to_set_one(): void
+    public function test_a_blank_marital_status_is_no_exemption(): void
     {
         $this->period(exempt: ['Married']);
 
+        // Marital status is now a required profile field, so somebody without
+        // one is held at the profile page and cannot book at all until they
+        // set it, which is the stronger form of "told to set one".
         $this->actingAs($this->staff())
             ->post('/leave', $this->payload())
-            ->assertSessionHasErrors('start_date');
+            ->assertForbidden();
 
-        $errors = session('errors')->get('start_date');
-
-        $this->assertStringContainsString('does not record a marital status', $errors[0]);
         $this->assertSame(0, LeaveRequest::query()->count());
     }
 

@@ -30,13 +30,13 @@ class UpdateEmployeeProfileRequest extends FormRequest
             'first_name' => [$required('first_name'), 'string', 'max:80'],
             'last_name' => [$required('last_name'), 'string', 'max:80'],
             'other_names' => ['nullable', 'string', 'max:80'],
-            'title' => ['nullable', 'string', Rule::in(config('profile.titles'))],
+            'title' => [$required('title'), 'string', Rule::in(config('profile.titles'))],
             'gender' => [$required('gender'), 'string', Rule::in(config('profile.genders'))],
             // Nobody working here was born in the future, and 16 is the floor
             // the employment paperwork assumes.
             'date_of_birth' => [$required('date_of_birth'), 'date', 'before:'.now()->subYears(16)->toDateString()],
-            'place_of_birth' => ['nullable', 'string', 'max:120'],
-            'marital_status' => ['nullable', 'string', Rule::in(config('profile.marital_statuses'))],
+            'place_of_birth' => [$required('place_of_birth'), 'string', 'max:120'],
+            'marital_status' => [$required('marital_status'), 'string', Rule::in(config('profile.marital_statuses'))],
             'mothers_maiden_name' => ['nullable', 'string', 'max:120'],
 
             'spouse_name' => ['nullable', 'string', 'max:120'],
@@ -45,17 +45,17 @@ class UpdateEmployeeProfileRequest extends FormRequest
 
             'blood_group' => ['nullable', 'string', Rule::in(config('profile.blood_groups'))],
             'genotype' => ['nullable', 'string', Rule::in(config('profile.genotypes'))],
-            'religion' => ['nullable', 'string', Rule::in(config('profile.religions'))],
+            'religion' => [$required('religion'), 'string', Rule::in(config('profile.religions'))],
             'allergies' => ['nullable', 'string', 'max:2000'],
             'medical_history' => ['nullable', 'string', 'max:2000'],
-            'national_id_number' => ['nullable', 'string', 'max:40'],
+            'national_id_number' => [$required('national_id_number'), 'string', 'max:40'],
 
             'country_of_origin' => [
                 $required('country_of_origin'), 'string', 'size:2',
                 Rule::in(Countries::codes()),
             ],
             'state_of_origin' => [$required('state_of_origin'), 'string', 'max:80'],
-            'local_government' => ['nullable', 'string', 'max:80'],
+            'local_government' => [$required('local_government'), 'string', 'max:80'],
 
             // The primary phone lands on users, where the rest of the app
             // already reads it. The email is not editable here at all.

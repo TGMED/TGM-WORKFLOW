@@ -683,6 +683,26 @@ class User extends Authenticatable implements AuditableContract
     }
 
     /**
+     * Stamp the first time the record was finished, and leave the stamp alone
+     * afterwards, so it records when rather than merely that. Called after
+     * each part of the record is saved, since any of them can be the last.
+     */
+    public function stampProfileCompletion(): void
+    {
+        $profile = $this->profile()->first();
+
+        if ($profile === null || $profile->completed_at !== null) {
+            return;
+        }
+
+        $profile->setRelation('user', $this);
+
+        if ($profile->isComplete()) {
+            $profile->forceFill(['completed_at' => now()])->save();
+        }
+    }
+
+    /**
      * Two-letter monogram used by the avatar component.
      */
     public function getInitialsAttribute(): string

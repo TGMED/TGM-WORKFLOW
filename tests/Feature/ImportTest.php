@@ -605,7 +605,10 @@ class ImportTest extends TestCase
         $this->assertSame('Ada Eze', $staff->name);
         $this->assertSame('08012345678', $staff->phone);
         $this->assertSame('NG', $staff->profile->country_of_origin);
-        $this->assertNotNull($staff->profile->completed_at);
+
+        // Only part of the record came in, so it is not finished yet: the
+        // person is still asked for the rest when they next sign in.
+        $this->assertNull($staff->profile->completed_at);
     }
 
     public function test_an_address_lands_against_the_right_person(): void

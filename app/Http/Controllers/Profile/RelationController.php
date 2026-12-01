@@ -18,6 +18,8 @@ class RelationController extends Controller
     {
         $relation = $request->user()->relations()->create($request->validated());
 
+        $request->user()->stampProfileCompletion();
+
         return $this->done("{$relation->kind->label()} added.");
     }
 

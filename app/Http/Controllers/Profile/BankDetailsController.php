@@ -20,6 +20,8 @@ class BankDetailsController extends Controller
             ->fill($request->details())
             ->save();
 
+        $request->user()->stampProfileCompletion();
+
         return back()->with('toast', [
             'type' => 'success',
             'message' => 'Your bank details have been saved.',

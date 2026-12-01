@@ -8,6 +8,7 @@ import ProfileTab from '@/components/profile/ProfileTab.vue';
 import RelationModal from '@/components/profile/RelationModal.vue';
 import { useProfileEditors } from '@/composables/useProfileEditors';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { describeMissing } from '@/lib/profileFields';
 import type {
     EmployeeAddress,
     EmployeeProfile,
@@ -53,19 +54,7 @@ function open(next: Tab) {
     window.history.replaceState({}, '', url);
 }
 
-const labels: Record<string, string> = {
-    first_name: 'first name',
-    last_name: 'last name',
-    gender: 'gender',
-    date_of_birth: 'date of birth',
-    country_of_origin: 'country of origin',
-    state_of_origin: 'state',
-    phone: 'phone number',
-};
-
-const outstanding = computed(() =>
-    props.missing_fields.map((field) => labels[field] ?? field).join(', '),
-);
+const outstanding = computed(() => describeMissing(props.missing_fields));
 
 // Relations and addresses are edited in a modal.
 const {
@@ -108,11 +97,13 @@ const {
             </svg>
 
             <div class="min-w-0 text-[13px] leading-relaxed">
-                <p class="font-semibold">Finish your profile to carry on</p>
+                <p class="font-semibold">
+                    Please complete your profile to carry on
+                </p>
                 <p class="mt-0.5 text-muted">
-                    The rest of the app opens up once we have your
-                    {{ outstanding }}. Everything else on this page is optional
-                    and can wait.
+                    Still needed: {{ outstanding }}. The rest of the app opens
+                    up once these are filled in. Anything not marked with * is
+                    optional.
                 </p>
             </div>
         </div>

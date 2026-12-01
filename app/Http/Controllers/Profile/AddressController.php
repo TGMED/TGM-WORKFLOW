@@ -14,6 +14,8 @@ class AddressController extends Controller
     {
         $request->user()->addresses()->create($request->validated());
 
+        $request->user()->stampProfileCompletion();
+
         return $this->done('Address added.');
     }
 

@@ -15,6 +15,10 @@ class EnsureProfileIsComplete
      * walkthrough go through too: both are things the page does around them,
      * write nothing to their record, and would otherwise fail in their face.
      *
+     * Looking up a bank account is here because the bank details are part of
+     * what has to be finished: the account name is filled in from the bank
+     * as it is typed, so the lookup has to work before the record is done.
+     *
      * Deciding on a request is here for somebody else's sake. A person named
      * as cover, or as the approver, holds a colleague's leave up for as long
      * as they cannot answer it, and the colleague has no way to hand it to
@@ -30,6 +34,7 @@ class EnsureProfileIsComplete
         'logout',
         'whats-new.*',
         'tours.*',
+        'bank-accounts.resolve',
         'approvals.index',
         'approvals.store',
     ];

@@ -9,6 +9,7 @@ import RelationModal from '@/components/profile/RelationModal.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import { useProfileEditors } from '@/composables/useProfileEditors';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { describeMissing } from '@/lib/profileFields';
 import type {
     EmployeeAddress,
     EmployeeProfile,
@@ -23,46 +24,68 @@ const props = defineProps<{
     addresses: EmployeeAddress[];
     options: ProfileOptions;
     missing_fields: string[];
+    steps_complete: Record<'profile' | 'family' | 'bank', boolean>;
     is_complete: boolean;
 }>();
 
 type Step = 'profile' | 'family' | 'bank' | 'done';
 
 /**
- * The first step is the only one the app will not let anybody past: it holds
- * what the people team cannot run payroll or an emergency call without. The
- * others are asked for while they are here, and can be skipped.
+ * Every step is required: the app stays closed until all three are done. They
+ * are taken in order, and nobody moves on past a step that is not finished.
  */
 const steps: Array<{ id: Exclude<Step, 'done'>; label: string; lede: string }> =
     [
         {
             id: 'profile',
             label: 'About you',
-            lede: 'Your name, date of birth, where you are from and a number we can reach you on. This part is required.',
+            lede: 'Your personal details, where you are from, a number we can reach you on and your home address. Fields marked * are required.',
         },
         {
             id: 'family',
             label: 'Family',
-            lede: 'Who to call in an emergency, and anyone else the people team should know about. You can skip this and come back to it.',
+            lede: 'Add at least one next of kin: who we should call in an emergency. Dependants and other family members are optional.',
         },
         {
             id: 'bank',
             label: 'Bank account',
-            lede: 'Where your pay goes. You can skip this for now, but payroll will need it before your first payslip.',
+            lede: 'Where your pay goes: your bank, account number, the name on the account and your BVN.',
         },
     ];
+
+/** A step can be opened once every step before it is finished. */
+function canOpen(target: Step): boolean {
+    if (target === 'done') {
+        return props.is_complete;
+    }
+
+    const position = steps.findIndex((item) => item.id === target);
+
+    return steps
+        .slice(0, position)
+        .every((item) => props.steps_complete[item.id]);
+}
+
+/** The first step still to be finished, or the end if there is none. */
+function firstOpen(): Step {
+    return steps.find((item) => !props.steps_complete[item.id])?.id ?? 'done';
+}
 
 function stepFromUrl(): Step {
     const wanted = new URLSearchParams(window.location.search).get('step');
 
-    // Nobody skips the required step by editing the address bar.
-    if (!props.is_complete) {
-        return 'profile';
+    // Nobody skips a required step by editing the address bar.
+    if (
+        (wanted === 'profile' ||
+            wanted === 'family' ||
+            wanted === 'bank' ||
+            wanted === 'done') &&
+        canOpen(wanted)
+    ) {
+        return wanted;
     }
 
-    return wanted === 'family' || wanted === 'bank' || wanted === 'done'
-        ? wanted
-        : 'family';
+    return firstOpen();
 }
 
 const step = ref<Step>(stepFromUrl());
@@ -89,14 +112,18 @@ function go(next: Step) {
 }
 
 function afterProfile() {
-    if (props.is_complete) {
+    if (props.steps_complete.profile) {
         go('family');
     }
 }
 
-const hasFamily = computed(() =>
-    Object.values(props.relations).some((list) => list.length > 0),
-);
+function afterBank() {
+    if (props.is_complete) {
+        go('done');
+    }
+}
+
+const outstanding = computed(() => describeMissing(props.missing_fields));
 
 const {
     relationOpen,
@@ -179,6 +206,40 @@ const {
             </ol>
         </div>
 
+        <!-- Why they are here, and exactly what is still owed. -->
+        <div
+            v-if="!is_complete"
+            class="mb-6 flex items-start gap-3 rounded-2xl border border-brass/40 bg-brass-soft px-4 py-3.5"
+            role="status"
+        >
+            <svg
+                class="mt-0.5 size-[18px] shrink-0 text-brass"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                aria-hidden="true"
+            >
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 8v4.5M12 16h.01" />
+            </svg>
+
+            <div class="min-w-0 text-[13px] leading-relaxed">
+                <p class="font-semibold">
+                    Please fill in your details before you continue
+                </p>
+                <p class="mt-0.5 text-muted">
+                    Once these are filled in, you can carry on to your
+                    dashboard.
+                </p>
+                <p class="mt-1.5">
+                    <span class="font-medium">Still needed:</span>
+                    {{ outstanding }}.
+                </p>
+            </div>
+        </div>
+
         <template v-if="current">
             <div class="mb-5">
                 <h2
@@ -213,9 +274,20 @@ const {
                     <AppButton variant="ghost" @click="go('profile')">
                         Back
                     </AppButton>
-                    <AppButton @click="go('bank')">
-                        {{ hasFamily ? 'Continue' : 'Skip for now' }}
-                    </AppButton>
+                    <div class="flex items-center gap-3">
+                        <p
+                            v-if="!steps_complete.family"
+                            class="text-[12.5px] text-muted"
+                        >
+                            Add a next of kin to continue.
+                        </p>
+                        <AppButton
+                            :disabled="!steps_complete.family"
+                            @click="go('bank')"
+                        >
+                            Continue
+                        </AppButton>
+                    </div>
                 </div>
             </template>
 
@@ -223,15 +295,19 @@ const {
                 <BankTab
                     :profile="profile"
                     :options="options"
-                    @saved="go('done')"
+                    @saved="afterBank"
                 />
 
                 <div class="mt-6 flex items-center justify-between gap-3">
                     <AppButton variant="ghost" @click="go('family')">
                         Back
                     </AppButton>
-                    <AppButton variant="secondary" @click="go('done')">
-                        Skip for now
+                    <AppButton
+                        v-if="is_complete"
+                        variant="secondary"
+                        @click="go('done')"
+                    >
+                        Continue
                     </AppButton>
                 </div>
             </template>
@@ -265,9 +341,8 @@ const {
                 You are all set
             </h2>
             <p class="mx-auto mt-1.5 max-w-md text-[13.5px] text-muted">
-                Anything you skipped can be filled in later from My profile, in
-                the menu under your name. We will show you round the dashboard
-                when you get there.
+                Thank you. Your details are with the people team. You can update
+                them any time from My profile, in the menu under your name.
             </p>
             <Link href="/dashboard" class="mt-6 inline-block">
                 <AppButton size="lg">Go to the dashboard</AppButton>
