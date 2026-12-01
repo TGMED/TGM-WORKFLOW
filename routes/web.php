@@ -72,15 +72,10 @@ use App\Http\Controllers\TourController;
 use App\Http\Controllers\WhatsNewController;
 use App\Http\Controllers\WhoIsAwayController;
 use App\Http\Controllers\WorkLocationController;
-use App\Imports\ImportRegistry;
 use Illuminate\Support\Facades\Route;
 
-// Import sheets are resolved by key rather than by id: an importer is code,
-// not a row, and the registry is what knows the catalogue.
-Route::bind('importer', function (string $key) {
-    return app(ImportRegistry::class)->find($key)
-        ?? abort(404, 'There is no import by that name.');
-});
+// The {importer} parameter is bound in AppServiceProvider, not here: a
+// binding in this file is skipped once routes are cached.
 
 Route::redirect('/', '/dashboard')->name('home');
 
