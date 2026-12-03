@@ -11,6 +11,8 @@ use App\Models\EmployeeRelation;
 use App\Models\User;
 use App\Support\BankOptions;
 use App\Support\Countries;
+use App\Support\ProfileFieldLabels;
+use App\Support\ProfileSubject;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -21,7 +23,21 @@ class ProfileController extends Controller
 {
     public function edit(Request $request): Response
     {
-        return Inertia::render('Profile', $this->pageProps($request->user()));
+        $user = ProfileSubject::of($request);
+
+        return Inertia::render('Profile', [
+            ...$this->pageProps($user),
+            // Set only when a super admin has somebody else's record open, so
+            // the page can say whose it is and post to that person's address.
+            'editing' => ProfileSubject::isAdminEdit($request)
+                ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'base' => "/admin/staff/{$user->id}/profile",
+                    'back' => "/admin/staff/{$user->id}",
+                ]
+                : null,
+        ]);
     }
 
     /**
@@ -73,7 +89,7 @@ class ProfileController extends Controller
      */
     public function update(UpdateEmployeeProfileRequest $request): RedirectResponse
     {
-        $user = $request->user();
+        $user = ProfileSubject::of($request);
         $validated = $request->validated();
 
         // Read this before anything is written, so we can tell a record being
@@ -90,7 +106,17 @@ class ProfileController extends Controller
             // The display name the rest of the app shows is derived here, so
             // the sidebar and the avatar follow whatever they typed above.
             'name' => $profile->displayName() ?? $user->name,
-        ])->save();
+        ]);
+
+        // What this save actually changes, read before anything is written.
+        // The name is left out: it follows from the name fields, which are
+        // listed in their own right.
+        $changed = [
+            ...array_keys(array_intersect_key($user->getDirty(), array_flip(['employee_id', 'phone']))),
+            ...self::changedFields($profile),
+        ];
+
+        $user->save();
 
         // Stamp the first time the record was finished and leave the stamp
         // alone afterwards, so it records when, not merely that.
@@ -100,11 +126,41 @@ class ProfileController extends Controller
 
         $user->profile()->save($profile);
 
+        if (ProfileSubject::isAdminEdit($request)) {
+            ProfileSubject::tellStaff($request, ProfileFieldLabels::for($changed));
+
+            return $this->done("{$user->name}'s profile has been saved.");
+        }
+
         return $this->done(
             ! $wasComplete && $profile->isComplete()
                 ? 'Your profile is complete. Welcome in.'
                 : 'Your profile has been saved.',
         );
+    }
+
+    /**
+     * The fields a pending save on a profile row changes. On a row that does
+     * not exist yet every attribute counts as changed, so only the ones that
+     * were actually given a value are.
+     *
+     * @return array<int, string>
+     */
+    public static function changedFields(EmployeeProfile $profile): array
+    {
+        $dirty = $profile->getDirty();
+
+        // A birthday is a day. The same day held with a time on it (as older
+        // and imported rows can be) is not a change worth telling anyone about.
+        if (array_key_exists('date_of_birth', $dirty)
+            && $profile->date_of_birth?->toDateString() === Carbon::make($profile->getOriginal('date_of_birth'))?->toDateString()) {
+            unset($dirty['date_of_birth']);
+        }
+
+        return array_keys(array_filter(
+            $dirty,
+            fn (mixed $value): bool => $profile->exists || ($value !== null && $value !== ''),
+        ));
     }
 
     /**

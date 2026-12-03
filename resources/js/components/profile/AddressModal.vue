@@ -5,6 +5,7 @@ import AppButton from '@/components/ui/AppButton.vue';
 import ModalShell from '@/components/ui/ModalShell.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextField from '@/components/ui/TextField.vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeAddress, ProfileOptions } from '@/types';
 
 const props = defineProps<{
@@ -14,6 +15,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ close: []; removed: [] }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const form = useForm({
     label: 'Residential' as string,
@@ -52,9 +56,9 @@ function submit() {
     const options = { preserveScroll: true, onSuccess: () => emit('close') };
 
     if (props.address) {
-        form.put(`/profile/addresses/${props.address.id}`, options);
+        form.put(`${base}/addresses/${props.address.id}`, options);
     } else {
-        form.post('/profile/addresses', options);
+        form.post(`${base}/addresses`, options);
     }
 }
 </script>

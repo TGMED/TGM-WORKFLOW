@@ -72,6 +72,7 @@ use App\Http\Controllers\TourController;
 use App\Http\Controllers\WhatsNewController;
 use App\Http\Controllers\WhoIsAwayController;
 use App\Http\Controllers\WorkLocationController;
+use App\Http\Middleware\ResolveProfileSubject;
 use Illuminate\Support\Facades\Route;
 
 // The {importer} parameter is bound in AppServiceProvider, not here: a
@@ -346,6 +347,31 @@ Route::middleware(['auth', 'active', 'profile-complete'])->group(function (): vo
             Route::patch('staff/{staff}/reinstate', [StaffController::class, 'reinstate'])
                 ->name('staff.reinstate');
         });
+
+        // A member of staff's whole HR record, kept by a super admin: the same
+        // Profile, Family and Bank Account forms the person fills in at
+        // /profile, written to their record instead of the admin's own. Super
+        // admins only, as this reaches bank details, BVN and medical history.
+        Route::middleware(['super-admin', ResolveProfileSubject::class])
+            ->prefix('staff/{staff}/profile')
+            ->name('staff.profile.')
+            ->group(function (): void {
+                Route::get('/', [ProfileController::class, 'edit'])->name('edit');
+                Route::put('/', [ProfileController::class, 'update'])->name('update');
+
+                Route::put('bank', [BankDetailsController::class, 'update'])->name('bank.update');
+
+                Route::post('photo', [ProfilePhotoController::class, 'store'])->name('photo.store');
+                Route::delete('photo', [ProfilePhotoController::class, 'destroy'])->name('photo.destroy');
+
+                Route::post('relations', [RelationController::class, 'store'])->name('relations.store');
+                Route::put('relations/{relation}', [RelationController::class, 'update'])->name('relations.update');
+                Route::delete('relations/{relation}', [RelationController::class, 'destroy'])->name('relations.destroy');
+
+                Route::post('addresses', [AddressController::class, 'store'])->name('addresses.store');
+                Route::put('addresses/{address}', [AddressController::class, 'update'])->name('addresses.update');
+                Route::delete('addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+            });
 
         // How the company is arranged. Its own permission, and the only way
         // in to the head of department and team lead roles: naming somebody

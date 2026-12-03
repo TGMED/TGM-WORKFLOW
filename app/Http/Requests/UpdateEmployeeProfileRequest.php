@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\EmployeeProfile;
 use App\Support\Countries;
+use App\Support\ProfileSubject;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,7 +24,7 @@ class UpdateEmployeeProfileRequest extends FormRequest
             // before the number is issued, and it must not lock them out.
             'employee_id' => [
                 'nullable', 'string', 'max:40',
-                Rule::unique('users', 'employee_id')->ignore($this->user()->id),
+                Rule::unique('users', 'employee_id')->ignore(ProfileSubject::of($this)->id),
             ],
             'attendance_id' => ['nullable', 'string', 'max:40'],
 

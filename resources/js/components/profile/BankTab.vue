@@ -4,12 +4,16 @@ import AppButton from '@/components/ui/AppButton.vue';
 import Panel from '@/components/ui/Panel.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextField from '@/components/ui/TextField.vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeProfile, ProfileOptions } from '@/types';
 
 const props = defineProps<{
     profile: EmployeeProfile;
     options: ProfileOptions;
 }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const form = useForm({
     bank_code: props.profile.bank_code,
@@ -29,7 +33,7 @@ const form = useForm({
 const emit = defineEmits<{ saved: [] }>();
 
 function submit() {
-    form.put('/profile/bank', {
+    form.put(`${base}/bank`, {
         preserveScroll: true,
         onSuccess: () => emit('saved'),
     });

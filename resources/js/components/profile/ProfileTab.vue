@@ -8,6 +8,7 @@ import PhoneField from '@/components/ui/PhoneField.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextareaField from '@/components/ui/TextareaField.vue';
 import TextField from '@/components/ui/TextField.vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeAddress, EmployeeProfile, ProfileOptions } from '@/types';
 
 const props = defineProps<{
@@ -22,6 +23,9 @@ const emit = defineEmits<{
     /** Saved without a validation error, so a guided setup can move on. */
     saved: [];
 }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const form = useForm({
     employee_id: props.profile.employee_id,
@@ -76,7 +80,7 @@ function onCountry() {
 }
 
 function submit() {
-    form.put('/profile', {
+    form.put(base, {
         preserveScroll: true,
         onSuccess: () => emit('saved'),
     });

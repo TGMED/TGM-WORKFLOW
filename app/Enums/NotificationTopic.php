@@ -42,6 +42,9 @@ enum NotificationTopic: string
     /** The super admin's morning list of every request still pending. */
     case ApprovalReminder = 'approval_reminder';
 
+    /** A super admin changed something on your HR record. */
+    case ProfileEdited = 'profile_edited';
+
     public function label(): string
     {
         return match ($this) {
@@ -57,6 +60,7 @@ enum NotificationTopic: string
             self::StaffAction => 'Queries, warnings and confirmations',
             self::Requisition => 'Requisitions',
             self::ApprovalReminder => 'Daily pending-requests summary',
+            self::ProfileEdited => 'Changes to my profile',
         };
     }
 
@@ -75,6 +79,7 @@ enum NotificationTopic: string
             self::StaffAction => 'You, or somebody in your department, has been queried, warned or confirmed, or a query has been answered.',
             self::Requisition => 'A requisition you raised was approved, declined or paid, or one is waiting on finance.',
             self::ApprovalReminder => 'Each working morning, every request still waiting for a decision and who it is with. Sent to super admins.',
+            self::ProfileEdited => 'A super admin changed something on your profile, family or bank details.',
         };
     }
 
@@ -88,6 +93,12 @@ enum NotificationTopic: string
         // A query or warning is a formal letter: it has to reach the person
         // it is about, and the people accountable for them, whatever their
         // settings say.
-        return $this === self::ApprovalRequested || $this === self::StaffAction;
+        //
+        // A change made to somebody's record by somebody else, bank details
+        // above all, is something they must always hear about: it is how a
+        // mistake, or a change they did not ask for, gets caught.
+        return $this === self::ApprovalRequested
+            || $this === self::StaffAction
+            || $this === self::ProfileEdited;
     }
 }

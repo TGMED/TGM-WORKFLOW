@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Profile;
 
 use App\Http\Controllers\Controller;
+use App\Support\ProfileSubject;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +29,7 @@ class ProfilePhotoController extends Controller
             ]);
         }
 
-        $profile = $request->user()->profile()->firstOrNew();
+        $profile = ProfileSubject::of($request)->profile()->firstOrNew();
 
         $previous = $profile->avatar_path;
 
@@ -39,25 +40,29 @@ class ProfilePhotoController extends Controller
         // leave someone with no photo at all.
         $this->forget($previous);
 
+        ProfileSubject::tellStaff($request, ['Profile photo changed']);
+
         return back()->with('toast', [
             'type' => 'success',
-            'message' => 'Your photo has been updated.',
+            'message' => ProfileSubject::whose($request).' photo has been updated.',
         ]);
     }
 
     public function destroy(Request $request): RedirectResponse
     {
-        $profile = $request->user()->profile;
+        $profile = ProfileSubject::of($request)->profile;
 
         if ($profile?->avatar_path !== null) {
             $this->forget($profile->avatar_path);
 
             $profile->update(['avatar_path' => null]);
+
+            ProfileSubject::tellStaff($request, ['Profile photo removed']);
         }
 
         return back()->with('toast', [
             'type' => 'success',
-            'message' => 'Your photo has been removed.',
+            'message' => ProfileSubject::whose($request).' photo has been removed.',
         ]);
     }
 

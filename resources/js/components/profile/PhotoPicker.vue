@@ -3,8 +3,12 @@ import { router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import Avatar from '@/components/ui/Avatar.vue';
+import { useProfileBase } from '@/lib/profileBase';
 
 defineProps<{ avatarUrl: string | null; initials: string }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const input = ref<HTMLInputElement | null>(null);
 const uploading = ref(false);
@@ -27,7 +31,7 @@ function onPick(event: Event) {
     uploading.value = true;
 
     router.post(
-        '/profile/photo',
+        `${base}/photo`,
         { photo: file },
         {
             preserveScroll: true,
@@ -47,7 +51,7 @@ function onPick(event: Event) {
 }
 
 function remove() {
-    router.delete('/profile/photo', { preserveScroll: true });
+    router.delete(`${base}/photo`, { preserveScroll: true });
 }
 </script>
 
