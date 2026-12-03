@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AddressModal from '@/components/profile/AddressModal.vue';
 import BankTab from '@/components/profile/BankTab.vue';
@@ -8,6 +8,8 @@ import ProfileTab from '@/components/profile/ProfileTab.vue';
 import RelationModal from '@/components/profile/RelationModal.vue';
 import { useProfileEditors } from '@/composables/useProfileEditors';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { provideProfileBase } from '@/lib/profileBase';
+import { describeMissing } from '@/lib/profileFields';
 import type {
     EmployeeAddress,
     EmployeeProfile,
@@ -24,7 +26,21 @@ const props = defineProps<{
     options: ProfileOptions;
     missing_fields: string[];
     is_complete: boolean;
+    /**
+     * Set when a super admin has a member of staff's record open rather than
+     * their own: whose it is, where its forms save, and the way back.
+     */
+    editing?: { id: number; name: string; base: string; back: string } | null;
 }>();
+
+const base = props.editing?.base ?? '/profile';
+
+// Every form, modal and the photo picker below saves to this address.
+provideProfileBase(base);
+
+const heading = computed(() =>
+    props.editing ? `${props.editing.name}'s profile` : 'My profile',
+);
 
 const tabs: Array<{ id: Tab; label: string }> = [
     { id: 'profile', label: 'Profile' },
@@ -53,19 +69,7 @@ function open(next: Tab) {
     window.history.replaceState({}, '', url);
 }
 
-const labels: Record<string, string> = {
-    first_name: 'first name',
-    last_name: 'last name',
-    gender: 'gender',
-    date_of_birth: 'date of birth',
-    country_of_origin: 'country of origin',
-    state_of_origin: 'state',
-    phone: 'phone number',
-};
-
-const outstanding = computed(() =>
-    props.missing_fields.map((field) => labels[field] ?? field).join(', '),
-);
+const outstanding = computed(() => describeMissing(props.missing_fields));
 
 // Relations and addresses are edited in a modal.
 const {
@@ -79,16 +83,39 @@ const {
     removeRelation,
     editAddress,
     removeAddress,
-} = useProfileEditors();
+} = useProfileEditors(base);
 </script>
 
 <template>
-    <Head title="My profile" />
+    <Head :title="heading" />
 
     <AppLayout
-        heading="My profile"
-        lede="Your record with the people team, kept by you"
+        :heading="heading"
+        :lede="
+            editing
+                ? 'Their record with the people team, kept by you as a super admin'
+                : 'Your record with the people team, kept by you'
+        "
     >
+        <Link
+            v-if="editing"
+            :href="editing.back"
+            class="mb-4 inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-text"
+        >
+            <svg
+                class="size-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Back to {{ editing.name }}
+        </Link>
+
         <!-- The gate that sent them here says why, so the page is not just a
              form they were dropped into for no visible reason. -->
         <div
@@ -108,12 +135,26 @@ const {
             </svg>
 
             <div class="min-w-0 text-[13px] leading-relaxed">
-                <p class="font-semibold">Finish your profile to carry on</p>
-                <p class="mt-0.5 text-muted">
-                    The rest of the app opens up once we have your
-                    {{ outstanding }}. Everything else on this page is optional
-                    and can wait.
-                </p>
+                <template v-if="editing">
+                    <p class="font-semibold">
+                        {{ editing.name }}'s profile is not complete
+                    </p>
+                    <p class="mt-0.5 text-muted">
+                        Still needed: {{ outstanding }}. Until these are filled
+                        in, they will be asked for them the next time they sign
+                        in.
+                    </p>
+                </template>
+                <template v-else>
+                    <p class="font-semibold">
+                        Please complete your profile to carry on
+                    </p>
+                    <p class="mt-0.5 text-muted">
+                        Still needed: {{ outstanding }}. The rest of the app
+                        opens up once these are filled in. Anything not marked
+                        with * is optional.
+                    </p>
+                </template>
             </div>
         </div>
 

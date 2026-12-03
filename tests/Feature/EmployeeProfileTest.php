@@ -6,6 +6,7 @@ use App\Enums\RelationKind;
 use App\Models\EmployeeRelation;
 use App\Models\Location;
 use App\Models\User;
+use App\Services\Paystack\PaystackClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -43,8 +44,14 @@ class EmployeeProfileTest extends TestCase
             'last_name' => 'Ugwu',
             'gender' => 'Male',
             'date_of_birth' => '1996-07-31',
+            'title' => 'Mr',
+            'marital_status' => 'Single',
+            'place_of_birth' => 'Enugu',
+            'religion' => 'Christianity',
+            'national_id_number' => '12345678901',
             'country_of_origin' => 'NG',
             'state_of_origin' => 'Enugu State',
+            'local_government' => 'Udi',
             'phone' => '+2349053003200',
             ...$overrides,
         ];
@@ -195,6 +202,22 @@ class EmployeeProfileTest extends TestCase
         $this->actingAs($staff)->post('/clock/in')->assertForbidden();
     }
 
+    public function test_the_account_name_lookup_works_while_the_profile_is_unfinished(): void
+    {
+        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
+
+        $staff = User::factory()->incompleteProfile()->create([
+            'location_id' => $this->location->id,
+        ]);
+
+        // The bank details are part of what has to be finished, so the lookup
+        // that fills the account name in cannot be behind the same gate.
+        $this->actingAs($staff)
+            ->postJson('/bank-accounts/resolve', ['bank_code' => '058', 'account_number' => '0123456789'])
+            ->assertOk()
+            ->assertJsonPath('account_name', 'UGWU VICTOR CHIDI');
+    }
+
     public function test_the_profile_and_password_pages_stay_reachable_while_it_is_unfinished(): void
     {
         $staff = User::factory()->withoutProfile()->create([
@@ -206,17 +229,58 @@ class EmployeeProfileTest extends TestCase
         $this->actingAs($staff)->post('/logout')->assertRedirect('/login');
     }
 
-    public function test_finishing_the_profile_opens_the_rest_of_the_app(): void
+    public function test_finishing_every_step_opens_the_rest_of_the_app(): void
     {
+        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
+
         $staff = User::factory()->withoutProfile()->create([
             'location_id' => $this->location->id,
         ]);
 
         $this->actingAs($staff)->get('/dashboard')->assertRedirect('/profile/setup');
 
+        // About you alone is not enough any more: the bank details are owed.
         $this->actingAs($staff)->put('/profile', $this->payload());
+        $this->actingAs($staff->refresh())->get('/dashboard')->assertRedirect('/profile/setup');
+
+        $this->actingAs($staff)->put('/profile/bank', [
+            'bank_code' => '058',
+            'account_number' => '0123456789',
+            'account_name' => 'Ugwu Victor Chidi',
+            'bvn' => '12345678901',
+        ])->assertSessionHasNoErrors();
 
         $this->actingAs($staff->refresh())->get('/dashboard')->assertOk();
+    }
+
+    public function test_someone_let_in_under_the_old_rules_is_stopped_for_the_new_fields(): void
+    {
+        $staff = $this->staff();
+        $staff->profile->update(['national_id_number' => null, 'bvn' => null]);
+
+        $this->actingAs($staff->refresh())->get('/dashboard')->assertRedirect('/profile/setup');
+
+        $this->actingAs($staff)->get('/profile/setup')
+            ->assertInertia(fn ($page) => $page
+                ->where('is_complete', false)
+                ->where('steps_complete.profile', false)
+                ->where('steps_complete.family', true)
+                ->where('steps_complete.bank', false)
+                ->where('missing_fields', fn (Collection $missing): bool => $missing->contains('national_id_number')
+                    && $missing->contains('bvn')));
+    }
+
+    public function test_a_missing_next_of_kin_or_address_holds_someone_back(): void
+    {
+        $staff = $this->staff();
+        $staff->relations()->delete();
+
+        $this->actingAs($staff)->get('/dashboard')->assertRedirect('/profile/setup');
+
+        $other = $this->staff();
+        $other->addresses()->delete();
+
+        $this->actingAs($other)->get('/dashboard')->assertRedirect('/profile/setup');
     }
 
     public function test_a_missing_phone_number_alone_holds_someone_back(): void
@@ -244,17 +308,18 @@ class EmployeeProfileTest extends TestCase
     /**
      * The Bank Account tab.
      */
-    public function test_bank_details_save_and_stay_optional(): void
+    public function test_bank_details_are_required_and_save(): void
     {
-        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
         $staff = $this->staff();
 
-        $this->actingAs($staff)->put('/profile/bank', [])->assertSessionHasNoErrors();
+        $this->actingAs($staff)->put('/profile/bank', [])
+            ->assertSessionHasErrors(['bank_code', 'account_number', 'account_name', 'bvn']);
 
         $this->actingAs($staff)
             ->put('/profile/bank', [
                 'bank_code' => '057',
                 'account_number' => '1234567890',
+                'account_name' => 'Ugwu Victor Chidi',
                 'bvn' => '12345678901',
                 'rsa_number' => 'PEN100200300',
                 'nhf_number' => 'NHF/44',
@@ -269,32 +334,23 @@ class EmployeeProfileTest extends TestCase
         $this->assertSame('NHF/44', $profile->nhf_number);
     }
 
-    public function test_the_account_name_comes_from_the_bank_not_the_form(): void
+    public function test_the_account_name_is_what_the_staff_member_types(): void
     {
-        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
         $staff = $this->staff();
 
         $this->actingAs($staff)
             ->put('/profile/bank', [
                 'bank_code' => '058',
                 'account_number' => '0123456789',
-                'account_name' => 'Somebody Else',
+                'account_name' => '  Ugwu Victor Chidi ',
+                'bvn' => '12345678901',
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('UGWU VICTOR CHIDI', $staff->refresh()->profile->account_name);
-    }
+        $this->assertSame('Ugwu Victor Chidi', $staff->refresh()->profile->account_name);
 
-    public function test_an_account_the_bank_does_not_know_is_refused(): void
-    {
-        $this->fakeAccountLookup(null);
-        $staff = $this->staff();
-
-        $this->actingAs($staff)
-            ->put('/profile/bank', ['bank_code' => '058', 'account_number' => '0123456789'])
-            ->assertSessionHasErrors('account_number');
-
-        $this->assertNull($staff->refresh()->profile?->account_number);
+        // Nothing is looked up at the bank: only the bank list was asked for.
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), '/bank/resolve'));
     }
 
     public function test_an_account_number_needs_its_bank(): void
@@ -304,18 +360,29 @@ class EmployeeProfileTest extends TestCase
             ->assertSessionHasErrors('bank_code');
     }
 
-    public function test_an_unchanged_account_is_not_looked_up_again(): void
+    public function test_the_built_in_bank_list_stands_in_when_paystack_cannot_be_reached(): void
     {
-        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
-        $staff = $this->staff();
-        $details = ['bank_code' => '058', 'account_number' => '0123456789'];
+        $this->partialMock(PaystackClient::class, fn ($mock) => $mock->shouldReceive('banks')->andReturn([]));
 
-        $this->actingAs($staff)->put('/profile/bank', $details)->assertSessionHasNoErrors();
-        $this->actingAs($staff->refresh())
-            ->put('/profile/bank', [...$details, 'nhf_number' => 'NHF/45'])
+        $staff = $this->staff();
+
+        $this->actingAs($staff)->get('/profile/setup?step=bank')
+            ->assertInertia(fn ($page) => $page
+                ->where('options.banks', fn (Collection $banks): bool => $banks->contains('value', 'Access Bank')));
+
+        $this->actingAs($staff)
+            ->put('/profile/bank', [
+                'bank_code' => 'Access Bank',
+                'account_number' => '0123456789',
+                'account_name' => 'Ugwu Victor Chidi',
+                'bvn' => '12345678901',
+            ])
             ->assertSessionHasNoErrors();
 
-        Http::assertSentCount(2); // the bank list once, the account once
+        $profile = $staff->refresh()->profile;
+
+        $this->assertSame('Access Bank', $profile->bank_name);
+        $this->assertNull($profile->bank_code);
     }
 
     public function test_the_form_can_look_an_account_up_as_it_is_typed(): void
@@ -375,7 +442,7 @@ class EmployeeProfileTest extends TestCase
             'phone' => '+2348012345678',
         ])->assertSessionHasNoErrors();
 
-        $relation = $staff->relations()->sole();
+        $relation = $staff->relations()->where('name', 'Ugwu Angela')->sole();
         $this->assertSame(RelationKind::NextOfKin, $relation->kind);
 
         $this->actingAs($staff)->put("/profile/relations/{$relation->id}", [
@@ -389,7 +456,7 @@ class EmployeeProfileTest extends TestCase
 
         $this->actingAs($staff)->delete("/profile/relations/{$relation->id}");
 
-        $this->assertSame(0, $staff->relations()->count());
+        $this->assertFalse($staff->relations()->where('name', 'Ugwu Angela')->exists());
     }
 
     public function test_a_next_of_kin_needs_a_phone_number_but_a_dependant_does_not(): void
@@ -451,7 +518,7 @@ class EmployeeProfileTest extends TestCase
             'country' => 'NG',
         ])->assertSessionHasNoErrors();
 
-        $address = $mine->addresses()->sole();
+        $address = $mine->addresses()->where('street', '12 Ademola Street')->sole();
 
         $this->assertStringContainsString('Nigeria', $address->oneLine());
 
@@ -504,7 +571,19 @@ class EmployeeProfileTest extends TestCase
             'location_id' => $this->location->id,
         ]);
 
+        $this->fakeAccountLookup('UGWU VICTOR CHIDI');
+
         $this->actingAs($staff)->put('/profile', $this->payload());
+
+        // Not finished until the bank details are in.
+        $this->assertNull($staff->refresh()->profile->completed_at);
+
+        $this->actingAs($staff)->put('/profile/bank', [
+            'bank_code' => '058',
+            'account_number' => '0123456789',
+            'account_name' => 'Ugwu Victor Chidi',
+            'bvn' => '12345678901',
+        ]);
 
         $stamped = $staff->refresh()->profile->completed_at;
         $this->assertNotNull($stamped);

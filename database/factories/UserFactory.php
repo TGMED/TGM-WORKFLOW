@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\EmploymentStatus;
+use App\Enums\RelationKind;
 use App\Models\Department;
 use App\Models\EmployeeProfile;
 use App\Models\Role;
@@ -61,6 +62,21 @@ class UserFactory extends Factory
     {
         return $this->afterCreating(function (User $user): void {
             $user->profile()->save(EmployeeProfile::factory()->make(['user_id' => null]));
+
+            // A finished record also has a home address and a next of kin on
+            // file, which live in their own tables.
+            $user->addresses()->create([
+                'label' => 'Residential',
+                'street' => fake()->streetAddress(),
+                'city' => fake()->city(),
+                'country' => 'NG',
+            ]);
+            $user->relations()->create([
+                'kind' => RelationKind::NextOfKin,
+                'name' => fake()->name(),
+                'relationship' => 'Brother',
+                'phone' => '+234'.fake()->numerify('80########'),
+            ]);
 
             // Roles live on a pivot, so they cannot be a column in the
             // definition. Everyone is staff unless a state below says

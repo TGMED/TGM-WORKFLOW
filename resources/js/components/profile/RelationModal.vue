@@ -7,6 +7,7 @@ import PhoneField from '@/components/ui/PhoneField.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextareaField from '@/components/ui/TextareaField.vue';
 import TextField from '@/components/ui/TextField.vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeRelation, ProfileOptions, RelationKind } from '@/types';
 
 const props = defineProps<{
@@ -18,6 +19,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ close: []; removed: [] }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const form = useForm({
     kind: props.kind,
@@ -72,9 +76,9 @@ function submit() {
     const options = { preserveScroll: true, onSuccess: () => emit('close') };
 
     if (props.relation) {
-        form.put(`/profile/relations/${props.relation.id}`, options);
+        form.put(`${base}/relations/${props.relation.id}`, options);
     } else {
-        form.post('/profile/relations', options);
+        form.post(`${base}/relations`, options);
     }
 }
 </script>

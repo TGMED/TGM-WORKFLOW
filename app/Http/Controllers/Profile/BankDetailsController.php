@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Profile;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateBankDetailsRequest;
+use App\Support\ProfileFieldLabels;
+use App\Support\ProfileSubject;
 use Illuminate\Http\RedirectResponse;
 
 class BankDetailsController extends Controller
@@ -14,15 +16,19 @@ class BankDetailsController extends Controller
      */
     public function update(UpdateBankDetailsRequest $request): RedirectResponse
     {
-        $request->user()
-            ->profile()
-            ->firstOrNew()
-            ->fill($request->details())
-            ->save();
+        $user = ProfileSubject::of($request);
+
+        $profile = $user->profile()->firstOrNew()->fill($request->details());
+        $changed = ProfileController::changedFields($profile);
+        $profile->save();
+
+        $user->stampProfileCompletion();
+
+        ProfileSubject::tellStaff($request, ProfileFieldLabels::for($changed));
 
         return back()->with('toast', [
             'type' => 'success',
-            'message' => 'Your bank details have been saved.',
+            'message' => ProfileSubject::whose($request).' bank details have been saved.',
         ]);
     }
 }

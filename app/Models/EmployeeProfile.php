@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RelationKind;
 use Database\Factories\EmployeeProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -107,10 +108,11 @@ class EmployeeProfile extends Model
     use SoftDeletes;
 
     /**
-     * The fields someone has to fill in before the app will let them past the
-     * profile page. Deliberately short: it is the set the people team cannot
-     * run payroll or an emergency call-out without. Staff ID, bank and family
-     * are chased separately and do not lock anyone out.
+     * The "About you" fields someone has to fill in before the app will let
+     * them past the profile page. With the phone number, a home address, a
+     * next of kin and the bank details below, it is the record the people
+     * team needs for HR, payroll and an emergency call-out. Staff ID, pension
+     * and tax, and anything that only applies to some people stay optional.
      *
      * @var list<string>
      */
@@ -119,8 +121,27 @@ class EmployeeProfile extends Model
         'last_name',
         'gender',
         'date_of_birth',
+        'title',
+        'marital_status',
+        'place_of_birth',
+        'religion',
+        'national_id_number',
         'country_of_origin',
         'state_of_origin',
+        'local_government',
+    ];
+
+    /**
+     * The bank details payroll needs. The account name is typed by the member
+     * of staff, exactly as their bank has it.
+     *
+     * @var list<string>
+     */
+    public const REQUIRED_BANK = [
+        'bank_name',
+        'account_number',
+        'account_name',
+        'bvn',
     ];
 
     /**
@@ -145,38 +166,57 @@ class EmployeeProfile extends Model
     }
 
     /**
-     * Every required field answered. The primary phone lives on users, so it
-     * is checked there rather than here.
+     * Everything required is on file: the "About you" fields, the phone and a
+     * home address, a next of kin, and the bank details.
      */
     public function isComplete(): bool
     {
-        foreach (self::REQUIRED as $field) {
-            if (blank($this->{$field})) {
-                return false;
-            }
-        }
+        return $this->missingFields() === [];
+    }
 
-        return filled($this->user->phone);
+    /**
+     * Which of the three setup steps are finished, so the guided setup can
+     * walk someone through them in order and stop them skipping ahead.
+     *
+     * @return array{profile: bool, family: bool, bank: bool}
+     */
+    public function stepsComplete(): array
+    {
+        $missing = $this->missingFields();
+
+        return [
+            'profile' => array_intersect($missing, [...self::REQUIRED, 'phone', 'address']) === [],
+            'family' => ! in_array('next_of_kin', $missing, true),
+            'bank' => array_intersect($missing, self::REQUIRED_BANK) === [],
+        ];
     }
 
     /**
      * The fields still outstanding, so the page can say what is missing rather
-     * than just refusing to let go.
+     * than just refusing to let go. The phone number, addresses and family
+     * live off this record, on the user, so they are checked there.
      *
      * @return array<int, string>
      */
     public function missingFields(): array
     {
-        $missing = array_values(array_filter(
-            self::REQUIRED,
-            fn (string $field): bool => blank($this->{$field}),
-        ));
+        $blank = fn (string $field): bool => blank($this->{$field});
+
+        $missing = array_values(array_filter(self::REQUIRED, $blank));
 
         if (blank($this->user->phone)) {
             $missing[] = 'phone';
         }
 
-        return $missing;
+        if (! $this->user->addresses()->exists()) {
+            $missing[] = 'address';
+        }
+
+        if (! $this->user->relations()->where('kind', RelationKind::NextOfKin)->exists()) {
+            $missing[] = 'next_of_kin';
+        }
+
+        return [...$missing, ...array_values(array_filter(self::REQUIRED_BANK, $blank))];
     }
 
     /**

@@ -1,12 +1,16 @@
 import { router } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeAddress, EmployeeRelation, RelationKind } from '@/types';
 
 /**
  * The relation and address modals, shared by the profile page and the guided
  * setup so the two edit a record the same way. Null means adding a new one.
+ *
+ * `base` is where removals are sent. The page that provides it passes it in,
+ * since a component cannot inject what it provides itself.
  */
-export function useProfileEditors() {
+export function useProfileEditors(base: string = useProfileBase()) {
     const relationOpen = ref(false);
     const relationKind = ref<RelationKind>('next_of_kin');
     const editingRelation = ref<EmployeeRelation | null>(null);
@@ -31,7 +35,7 @@ export function useProfileEditors() {
             return;
         }
 
-        router.delete(`/profile/relations/${editingRelation.value.id}`, {
+        router.delete(`${base}/relations/${editingRelation.value.id}`, {
             preserveScroll: true,
             onSuccess: () => (relationOpen.value = false),
         });
@@ -47,7 +51,7 @@ export function useProfileEditors() {
             return;
         }
 
-        router.delete(`/profile/addresses/${editingAddress.value.id}`, {
+        router.delete(`${base}/addresses/${editingAddress.value.id}`, {
             preserveScroll: true,
             onSuccess: () => (addressOpen.value = false),
         });

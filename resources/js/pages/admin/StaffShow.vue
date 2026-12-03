@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import Avatar from '@/components/ui/Avatar.vue';
@@ -187,6 +187,16 @@ const props = defineProps<{
 
 const tab = ref<'days' | 'attempts'>('days');
 const editOpen = ref(false);
+
+/**
+ * Only a super admin may open somebody's whole record: it holds their bank
+ * details, BVN and medical history, which the staff form above does not.
+ */
+const page = usePage();
+const canEditProfile = computed(
+    () => page.props.auth.user?.is_super_admin === true,
+);
+const profileUrl = computed(() => `/admin/staff/${props.staff.id}/profile`);
 const exitOpen = ref(false);
 const reinstateOpen = ref(false);
 const reinstating = ref(false);
@@ -550,6 +560,14 @@ const attemptPages = usePaginated(() => results.rows, {
                 Edit details
             </AppButton>
             <AppButton
+                v-if="canEditProfile"
+                size="sm"
+                variant="secondary"
+                :href="profileUrl"
+            >
+                Edit full profile
+            </AppButton>
+            <AppButton
                 v-if="staff.is_active"
                 size="sm"
                 variant="ghost"
@@ -866,6 +884,15 @@ const attemptPages = usePaginated(() => results.rows, {
                     >
                         <template #action>
                             <AppButton
+                                v-if="canEditProfile"
+                                size="sm"
+                                variant="ghost"
+                                :href="profileUrl"
+                            >
+                                Edit all details
+                            </AppButton>
+                            <AppButton
+                                v-else
                                 size="sm"
                                 variant="ghost"
                                 @click="editOpen = true"

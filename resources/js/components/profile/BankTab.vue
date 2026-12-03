@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import AccountNameField from '@/components/banking/AccountNameField.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import Panel from '@/components/ui/Panel.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextField from '@/components/ui/TextField.vue';
-import { useAccountLookup } from '@/composables/useAccountLookup';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeProfile, ProfileOptions } from '@/types';
 
 const props = defineProps<{
@@ -13,9 +12,13 @@ const props = defineProps<{
     options: ProfileOptions;
 }>();
 
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
+
 const form = useForm({
     bank_code: props.profile.bank_code,
     account_number: props.profile.account_number,
+    account_name: props.profile.account_name,
     bvn: props.profile.bvn,
     swift_code: props.profile.swift_code,
     sort_code: props.profile.sort_code,
@@ -26,16 +29,11 @@ const form = useForm({
     nhf_number: props.profile.nhf_number,
 });
 
-const { accountName, lookup, lookupError } = useAccountLookup(
-    () => [form.bank_code, form.account_number] as const,
-    props.profile.account_name,
-);
-
 /** Saved without a validation error, so a guided setup can move on. */
 const emit = defineEmits<{ saved: [] }>();
 
 function submit() {
-    form.put('/profile/bank', {
+    form.put(`${base}/bank`, {
         preserveScroll: true,
         onSuccess: () => emit('saved'),
     });
@@ -49,6 +47,7 @@ function submit() {
                 <SelectField
                     v-model="form.bank_code"
                     label="Bank Name"
+                    required
                     :options="options.banks"
                     :error="form.errors.bank_code"
                     :hint="
@@ -63,20 +62,25 @@ function submit() {
                 <TextField
                     v-model="form.account_number"
                     label="Account Number"
+                    required
                     inputmode="numeric"
                     autocomplete="off"
                     :error="form.errors.account_number"
                 />
 
-                <AccountNameField
-                    :name="accountName"
-                    :state="lookup"
-                    :error="lookupError"
+                <TextField
+                    v-model="form.account_name"
+                    label="Account Name"
+                    required
+                    autocomplete="off"
+                    hint="Exactly as it appears on your bank account."
+                    :error="form.errors.account_name"
                 />
 
                 <TextField
                     v-model="form.bvn"
                     label="BVN"
+                    required
                     inputmode="numeric"
                     :error="form.errors.bvn"
                 />

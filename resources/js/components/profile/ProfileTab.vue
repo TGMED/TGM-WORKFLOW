@@ -8,6 +8,7 @@ import PhoneField from '@/components/ui/PhoneField.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import TextareaField from '@/components/ui/TextareaField.vue';
 import TextField from '@/components/ui/TextField.vue';
+import { useProfileBase } from '@/lib/profileBase';
 import type { EmployeeAddress, EmployeeProfile, ProfileOptions } from '@/types';
 
 const props = defineProps<{
@@ -22,6 +23,9 @@ const emit = defineEmits<{
     /** Saved without a validation error, so a guided setup can move on. */
     saved: [];
 }>();
+
+/** /profile, or a member of staff's record when an admin has it open. */
+const base = useProfileBase();
 
 const form = useForm({
     employee_id: props.profile.employee_id,
@@ -76,7 +80,7 @@ function onCountry() {
 }
 
 function submit() {
-    form.put('/profile', {
+    form.put(base, {
         preserveScroll: true,
         onSuccess: () => emit('saved'),
     });
@@ -141,6 +145,7 @@ function submit() {
                         required
                         :options="options.genders"
                         :error="form.errors.gender"
+                        :hint="missing('gender') ? 'Still needed' : undefined"
                     >
                         <option :value="null">Select</option>
                     </SelectField>
@@ -151,18 +156,35 @@ function submit() {
                         required
                         :max="oldestBirthday"
                         :error="form.errors.date_of_birth"
+                        :hint="
+                            missing('date_of_birth')
+                                ? 'Still needed'
+                                : undefined
+                        "
                     />
 
                     <TextField
                         v-model="form.place_of_birth"
                         label="Place of Birth"
+                        required
                         :error="form.errors.place_of_birth"
+                        :hint="
+                            missing('place_of_birth')
+                                ? 'Still needed'
+                                : undefined
+                        "
                     />
                     <SelectField
                         v-model="form.marital_status"
                         label="Marital Status"
+                        required
                         :options="options.marital_statuses"
                         :error="form.errors.marital_status"
+                        :hint="
+                            missing('marital_status')
+                                ? 'Still needed'
+                                : undefined
+                        "
                     >
                         <option :value="null">Select</option>
                     </SelectField>
@@ -170,8 +192,10 @@ function submit() {
                     <SelectField
                         v-model="form.title"
                         label="Title"
+                        required
                         :options="options.titles"
                         :error="form.errors.title"
+                        :hint="missing('title') ? 'Still needed' : undefined"
                     >
                         <option :value="null">Select</option>
                     </SelectField>
@@ -214,8 +238,14 @@ function submit() {
                     <SelectField
                         v-model="form.religion"
                         label="Religion"
+                        required
                         :options="options.religions"
                         :error="form.errors.religion"
+                        :hint="
+                            missing('religion')
+                                ? 'Still needed. Prefer not to say is fine.'
+                                : undefined
+                        "
                     >
                         <option :value="null">Select</option>
                     </SelectField>
@@ -247,7 +277,13 @@ function submit() {
                 <TextField
                     v-model="form.national_id_number"
                     label="National Identification Number (NIN)"
+                    required
                     :error="form.errors.national_id_number"
+                    :hint="
+                        missing('national_id_number')
+                            ? 'Still needed'
+                            : undefined
+                    "
                 />
             </div>
         </Panel>
@@ -294,7 +330,13 @@ function submit() {
                     <TextField
                         v-model="form.local_government"
                         label="Local Government"
+                        required
                         :error="form.errors.local_government"
+                        :hint="
+                            missing('local_government')
+                                ? 'Still needed'
+                                : undefined
+                        "
                     />
                 </div>
             </Panel>
@@ -342,8 +384,15 @@ function submit() {
                     </AppButton>
                 </template>
 
-                <p v-if="!addresses.length" class="text-[13px] text-muted">
-                    No address on file yet.
+                <p
+                    v-if="!addresses.length"
+                    :class="[
+                        'text-[13px]',
+                        missing('address') ? 'text-alert' : 'text-muted',
+                    ]"
+                >
+                    No address on file yet. Add your home address; it is
+                    required.
                 </p>
 
                 <ul v-else class="space-y-2">

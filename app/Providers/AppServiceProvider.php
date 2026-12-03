@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\Permission;
+use App\Imports\ImportRegistry;
 use App\Models\User;
 use App\Notifications\Channels\FcmChannel;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -39,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerBrevoMailer();
         $this->registerRateLimiters();
         $this->registerPushChannel();
+        $this->registerRouteBindings();
     }
 
     /**
@@ -128,5 +131,22 @@ class AppServiceProvider extends ServiceProvider
                 fn (Password $rule): Password => $rule->uncompromised(),
             ),
         );
+    }
+
+    /**
+     * Import sheets are resolved by key rather than by id: an importer is
+     * code, not a row, and the registry is what knows the catalogue.
+     *
+     * This lives here rather than in routes/web.php because `route:cache`
+     * (run by `php artisan optimize`) skips the routes file on every request,
+     * which silently dropped the binding and turned every import sheet into
+     * a 403.
+     */
+    protected function registerRouteBindings(): void
+    {
+        Route::bind('importer', function (string $key) {
+            return app(ImportRegistry::class)->find($key)
+                ?? abort(404, 'There is no import by that name.');
+        });
     }
 }
