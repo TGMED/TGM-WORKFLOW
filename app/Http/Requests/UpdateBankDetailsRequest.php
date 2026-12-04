@@ -7,9 +7,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * The Bank Account tab. The bank, account number, account name and BVN are
+ * The Bank Account tab. The bank, account number and account name are
  * required: payroll cannot pay anybody without them, and the profile gate
- * holds staff until they are on file. Pension, tax and the rest are optional.
+ * holds staff until they are on file. The BVN, pension, tax and the rest are optional.
  *
  * The account name is typed by the member of staff, exactly as it appears on
  * their bank account. It is not looked up from the bank.
@@ -28,7 +28,7 @@ class UpdateBankDetailsRequest extends FormRequest
             // A NUBAN, which is the only kind of number a Nigerian bank issues.
             'account_number' => ['required', 'digits:10'],
             'account_name' => ['required', 'string', 'max:120'],
-            'bvn' => ['required', 'digits:11'],
+            'bvn' => ['nullable', 'digits:11'],
             'swift_code' => ['nullable', 'string', 'max:20'],
             'sort_code' => ['nullable', 'string', 'max:20'],
             'annual_rent' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
@@ -67,7 +67,6 @@ class UpdateBankDetailsRequest extends FormRequest
             'account_number.required' => 'Give your account number at this bank.',
             'account_number.digits' => 'An account number is 10 digits, numbers only.',
             'account_name.required' => 'Give the name on the account, exactly as your bank has it.',
-            'bvn.required' => 'Give your BVN. It is 11 digits.',
             'bvn.digits' => 'A BVN is exactly 11 digits.',
             'pfa_name.in' => 'Pick a pension administrator from the list.',
         ];

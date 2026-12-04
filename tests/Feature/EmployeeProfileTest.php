@@ -256,7 +256,7 @@ class EmployeeProfileTest extends TestCase
     public function test_someone_let_in_under_the_old_rules_is_stopped_for_the_new_fields(): void
     {
         $staff = $this->staff();
-        $staff->profile->update(['national_id_number' => null, 'bvn' => null]);
+        $staff->profile->update(['place_of_birth' => null, 'account_name' => null]);
 
         $this->actingAs($staff->refresh())->get('/dashboard')->assertRedirect('/profile/setup');
 
@@ -266,8 +266,35 @@ class EmployeeProfileTest extends TestCase
                 ->where('steps_complete.profile', false)
                 ->where('steps_complete.family', true)
                 ->where('steps_complete.bank', false)
-                ->where('missing_fields', fn (Collection $missing): bool => $missing->contains('national_id_number')
-                    && $missing->contains('bvn')));
+                ->where('missing_fields', fn (Collection $missing): bool => $missing->contains('place_of_birth')
+                    && $missing->contains('account_name')));
+    }
+
+    public function test_the_nin_and_bvn_are_optional(): void
+    {
+        $staff = $this->staff();
+        $staff->profile->update(['national_id_number' => null, 'bvn' => null]);
+
+        // A record without either is still complete, so nobody is held back.
+        $this->assertTrue($staff->refresh()->hasCompleteProfile());
+        $this->actingAs($staff)->get('/dashboard')->assertOk();
+
+        // And both forms save with them left blank.
+        $this->actingAs($staff)
+            ->put('/profile', $this->payload(['national_id_number' => null]))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($staff)
+            ->put('/profile/bank', [
+                'bank_code' => '058',
+                'account_number' => '0123456789',
+                'account_name' => 'Ugwu Victor Chidi',
+                'bvn' => null,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($staff->refresh()->profile->bvn);
+        $this->assertNull($staff->profile->national_id_number);
     }
 
     public function test_a_missing_next_of_kin_or_address_holds_someone_back(): void
@@ -313,7 +340,8 @@ class EmployeeProfileTest extends TestCase
         $staff = $this->staff();
 
         $this->actingAs($staff)->put('/profile/bank', [])
-            ->assertSessionHasErrors(['bank_code', 'account_number', 'account_name', 'bvn']);
+            ->assertSessionHasErrors(['bank_code', 'account_number', 'account_name'])
+            ->assertSessionDoesntHaveErrors('bvn');
 
         $this->actingAs($staff)
             ->put('/profile/bank', [

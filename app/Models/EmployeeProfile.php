@@ -111,8 +111,9 @@ class EmployeeProfile extends Model
      * The "About you" fields someone has to fill in before the app will let
      * them past the profile page. With the phone number, a home address, a
      * next of kin and the bank details below, it is the record the people
-     * team needs for HR, payroll and an emergency call-out. Staff ID, pension
-     * and tax, and anything that only applies to some people stay optional.
+     * team needs for HR, payroll and an emergency call-out. Staff ID, NIN,
+     * pension and tax, and anything that only applies to some people stay
+     * optional.
      *
      * @var list<string>
      */
@@ -125,7 +126,6 @@ class EmployeeProfile extends Model
         'marital_status',
         'place_of_birth',
         'religion',
-        'national_id_number',
         'country_of_origin',
         'state_of_origin',
         'local_government',
@@ -133,7 +133,7 @@ class EmployeeProfile extends Model
 
     /**
      * The bank details payroll needs. The account name is typed by the member
-     * of staff, exactly as their bank has it.
+     * of staff, exactly as their bank has it. The BVN is optional.
      *
      * @var list<string>
      */
@@ -141,7 +141,6 @@ class EmployeeProfile extends Model
         'bank_name',
         'account_number',
         'account_name',
-        'bvn',
     ];
 
     /**
