@@ -80,7 +80,6 @@ function submit() {
                 <TextField
                     v-model="form.bvn"
                     label="BVN"
-                    required
                     inputmode="numeric"
                     :error="form.errors.bvn"
                 />

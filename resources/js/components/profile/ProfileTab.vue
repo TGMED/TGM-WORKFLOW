@@ -277,13 +277,7 @@ function submit() {
                 <TextField
                     v-model="form.national_id_number"
                     label="National Identification Number (NIN)"
-                    required
                     :error="form.errors.national_id_number"
-                    :hint="
-                        missing('national_id_number')
-                            ? 'Still needed'
-                            : undefined
-                    "
                 />
             </div>
         </Panel>
