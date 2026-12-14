@@ -8,7 +8,6 @@ use App\Http\Requests\StoreLatenessRequest;
 use App\Models\ApprovalSetting;
 use App\Models\Attendance;
 use App\Models\LatenessRequest;
-use App\Models\RequestSettings;
 use App\Models\User;
 use App\Services\ApprovalService;
 use App\Services\LatenessWindow;
@@ -115,9 +114,9 @@ class LatenessRequestController extends Controller
     }
 
     /**
-     * Today's filing deadline, as the page needs it. A person with no site on
-     * their record has no resumption time to count back from, and the form
-     * stays open for them.
+     * Today's filing deadline, as the page needs it: the minute lateness starts
+     * counting at their site. A person with no site on their record has no
+     * resumption time to go by, and the form stays open for them.
      *
      * @return array<string, mixed>
      */
@@ -129,7 +128,6 @@ class LatenessRequestController extends Controller
             'open' => $this->window->isOpen($user, $today),
             'closes_at' => $closes?->toIso8601String(),
             'closes_at_label' => $closes?->format('g:ia'),
-            'cutoff_minutes' => RequestSettings::latenessCutoffMinutes(),
         ];
     }
 

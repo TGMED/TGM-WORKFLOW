@@ -94,9 +94,9 @@ class StoreLatenessRequest extends FormRequest
         $closed = $this->window()->closesAt($this->staff(), $this->workDate());
 
         return $closed === null
-            ? 'Lateness is raised ahead of the start of work.'
+            ? 'Lateness has to be raised before it starts counting.'
             : sprintf(
-                'Lateness is raised ahead of the start of work. Filing closed at %s today.',
+                'Lateness has to be raised before it starts counting. Filing was open until %s today.',
                 $closed->format('g:ia'),
             );
     }

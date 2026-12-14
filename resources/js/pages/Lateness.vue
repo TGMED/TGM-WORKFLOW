@@ -48,7 +48,6 @@ const props = defineProps<{
         open: boolean;
         closes_at: string | null;
         closes_at_label: string | null;
-        cutoff_minutes: number;
     };
     stats: { pending: number; excused: number };
 }>();
@@ -64,7 +63,7 @@ const shutReason = computed(() => {
 
     if (!props.window.open) {
         return props.window.closes_at_label
-            ? `Filing closed at ${props.window.closes_at_label} today.`
+            ? `Filing was open until ${props.window.closes_at_label} today.`
             : 'Filing has closed for today.';
     }
 
@@ -73,7 +72,7 @@ const shutReason = computed(() => {
 
 const modalSubtitle = computed(() =>
     props.window.closes_at_label
-        ? `Filed against today, before ${props.window.closes_at_label}. The minutes come from your own clock-in; only the reason is yours to give.`
+        ? `Filed against today, by ${props.window.closes_at_label}. The minutes come from your own clock-in; only the reason is yours to give.`
         : 'Filed against today, with the minutes taken from your own clock-in. Only the reason is yours to give.',
 );
 
@@ -81,7 +80,7 @@ const lede = computed(() => {
     const approvals = `Each one needs ${props.approvers_required} approval${props.approvers_required === 1 ? '' : 's'}.`;
 
     return props.window.closes_at_label
-        ? `Tell your approver ahead of the morning, by ${props.window.closes_at_label}. ${approvals}`
+        ? `Tell your approver before lateness starts counting, by ${props.window.closes_at_label}. ${approvals}`
         : `Tell your approver you will be late. ${approvals}`;
 });
 
@@ -152,7 +151,7 @@ const pages = usePaginated(() => statuses.rows, {
                     v-else-if="window.closes_at_label"
                     class="text-[12.5px] text-muted"
                 >
-                    Closes {{ window.closes_at_label }}
+                    Open until {{ window.closes_at_label }}
                 </p>
                 <AppButton size="sm" :disabled="!canFile" @click="open()">
                     Raise for today
