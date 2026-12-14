@@ -46,9 +46,4 @@ class RequestSettings extends Model implements AuditableContract
     {
         return self::query()->firstOr(fn (): self => self::query()->create([]));
     }
-
-    public static function latenessCutoffMinutes(): int
-    {
-        return max(0, self::current()->lateness_cutoff_minutes);
-    }
 }

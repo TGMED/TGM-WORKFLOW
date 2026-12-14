@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\RequestSettings;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -10,19 +9,19 @@ use Illuminate\Support\Carbon;
 /**
  * When a lateness request may still be filed.
  *
- * The deadline sits a configurable stretch before the start of work at the
- * person's own site, which makes this a warning rather than an account of the
- * morning: somebody who knows at seven that they will not make nine says so
- * while their team can still plan around it. Miss the deadline and the day
- * stands as unexplained lateness for the attendance report to pick up.
+ * Up to the moment lateness starts counting at the person's own site: the
+ * start of work plus that site's grace minutes, the same line the clock-in
+ * uses to mark somebody late. A site resuming at 8:00 with 30 minutes' grace
+ * takes requests until 8:30; from 8:31 the arrival is late and the day stands
+ * as unexplained lateness for the attendance report to pick up.
  */
 class LatenessWindow
 {
     /**
-     * The moment filing closes for that person on that day, or null where
-     * their site's hours are unknown. A person with no location has no
-     * resumption time to count back from, and refusing them on a deadline
-     * nobody can name would be worse than letting the request through.
+     * The last minute filing is open for that person on that day, or null
+     * where their site's hours are unknown. A person with no location has no
+     * resumption time to go by, and refusing them on a deadline nobody can
+     * name would be worse than letting the request through.
      */
     public function closesAt(User $user, CarbonInterface $date): ?CarbonInterface
     {
@@ -32,12 +31,13 @@ class LatenessWindow
             return null;
         }
 
-        return $location->startOfWorkFor($date)
-            ->subMinutes(RequestSettings::latenessCutoffMinutes());
+        return $location->latenessCutoffFor($date);
     }
 
     /**
-     * Whether filing is still open for that person on that day.
+     * Whether filing is still open for that person on that day. Read on the
+     * minute, as the clock-in is: 8:30 and 8:30:59 are both still 8:30, which
+     * is not yet late.
      */
     public function isOpen(User $user, CarbonInterface $date, ?CarbonInterface $now = null): bool
     {
@@ -47,6 +47,6 @@ class LatenessWindow
             return true;
         }
 
-        return ($now ?? Carbon::now())->lessThan($closes);
+        return ($now ?? Carbon::now())->copy()->startOfMinute()->lessThanOrEqualTo($closes);
     }
 }

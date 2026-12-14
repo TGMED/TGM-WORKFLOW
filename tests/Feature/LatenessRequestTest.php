@@ -7,7 +7,6 @@ use App\Enums\RequestStatus;
 use App\Models\Attendance;
 use App\Models\LatenessRequest;
 use App\Models\Location;
-use App\Models\RequestSettings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -25,10 +24,9 @@ class LatenessRequestTest extends TestCase
 
         $this->location = Location::factory()->create();
 
-        // Lateness is raised ahead of the morning, so every one of these posts
-        // has to happen before filing closes. The site resumes at 9am Lagos
-        // and the default deadline is an hour before that, which puts these
-        // tests at seven o'clock with an hour in hand.
+        // Every one of these posts has to happen before filing closes. The
+        // site resumes at 9am Lagos with 10 minutes' grace, so filing is open
+        // until 9:10, and seven o'clock is well inside it.
         Carbon::setTestNow(Carbon::parse('07:00', 'Africa/Lagos'));
     }
 
@@ -179,9 +177,9 @@ class LatenessRequestTest extends TestCase
         $staff = $this->staff();
         $today = Carbon::now()->startOfDay();
 
-        // Half past eight at the site: work starts at nine and the deadline
-        // sat at eight, so this is half an hour too late to count as notice.
-        Carbon::setTestNow(Carbon::parse('08:30', 'Africa/Lagos'));
+        // 9:11 at the site: work starts at nine with ten minutes' grace, so
+        // lateness is counting and filing has closed.
+        Carbon::setTestNow(Carbon::parse('09:11', 'Africa/Lagos'));
 
         $this->actingAs($staff)
             ->post('/lateness', [
@@ -193,30 +191,30 @@ class LatenessRequestTest extends TestCase
         $this->assertSame(0, LatenessRequest::query()->count());
     }
 
-    public function test_the_deadline_moves_with_the_setting(): void
+    public function test_filing_stays_open_until_lateness_starts_counting(): void
     {
-        $staff = $this->staff();
-        $today = Carbon::now()->startOfDay();
+        // Resumption at 8:00 with 30 minutes' grace: late from 8:31.
+        $this->location->update(['work_starts_at' => '08:00', 'grace_minutes' => 30]);
 
-        // Two hours' notice wanted, so seven o'clock is now too late.
-        RequestSettings::current()->update(['lateness_cutoff_minutes' => 120]);
+        // Past the start of work, still in grace, to the last second of 8:30.
+        Carbon::setTestNow(Carbon::parse('08:30:59', 'Africa/Lagos'));
 
-        $this->actingAs($staff)
+        $this->actingAs($this->staff())
             ->post('/lateness', [
-                'work_date' => $today->toDateString(),
-                'reason' => 'The bridge was closed and traffic is at a standstill.',
-            ])
-            ->assertSessionHasErrors('work_date');
-
-        // Back to the hour, and the same post goes through.
-        RequestSettings::current()->update(['lateness_cutoff_minutes' => 60]);
-
-        $this->actingAs($staff)
-            ->post('/lateness', [
-                'work_date' => $today->toDateString(),
+                'work_date' => Carbon::now()->startOfDay()->toDateString(),
                 'reason' => 'The bridge was closed and traffic is at a standstill.',
             ])
             ->assertSessionHasNoErrors();
+
+        // 8:31 is late, and the form has shut.
+        Carbon::setTestNow(Carbon::parse('08:31', 'Africa/Lagos'));
+
+        $this->actingAs($this->staff())
+            ->post('/lateness', [
+                'work_date' => Carbon::now()->startOfDay()->toDateString(),
+                'reason' => 'The bridge was closed and traffic is at a standstill.',
+            ])
+            ->assertSessionHasErrors(['work_date' => 'Lateness has to be raised before it starts counting. Filing was open until 8:30am today.']);
 
         $this->assertSame(1, LatenessRequest::query()->count());
     }
@@ -246,15 +244,14 @@ class LatenessRequestTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('window.open', true)
-                ->where('window.cutoff_minutes', 60)
-                ->where('window.closes_at_label', '8:00am'));
+                ->where('window.closes_at_label', '9:10am'));
     }
 
     public function test_the_page_knows_when_filing_has_closed(): void
     {
         $staff = $this->staff();
 
-        Carbon::setTestNow(Carbon::parse('08:30', 'Africa/Lagos'));
+        Carbon::setTestNow(Carbon::parse('09:11', 'Africa/Lagos'));
 
         $this->actingAs($staff)
             ->get('/lateness')
